@@ -4,7 +4,7 @@ An interactive Dash application over Hass Avocado Board weekly retail scan data:
 32,433 observations, 53 US regions, January 2015 to November 2020.
 
 pandas does the analysis, Plotly draws the charts, Dash handles the
-interactivity. Hosted for free on Render.
+interactivity. Hosted on Render's free plan.
 
 ---
 
@@ -52,120 +52,23 @@ uv pip install -r requirements.txt
 uv run python app.py
 ```
 
-One gotcha if you crib from older tutorials: `app.run_server()` was removed in
-Dash 3.0. This app uses `app.run()`.
+Note that `app.run_server()` was removed in Dash 3.0. This app uses `app.run()`.
 
 ---
 
-## Part 1 — Push to GitHub
+## Deployment
 
-**1. Create the repository on GitHub first, empty.**
+The app runs on Render's free plan. `render.yaml` holds every setting, so a new
+deployment is New → Blueprint, pick this repository, Apply. Render redeploys on
+each push to `main`.
 
-Go to github.com → **New repository**. Give it a name (`avocado-dashboard` is
-fine), leave it Public or Private as you prefer, and **do not tick** "Add a
-README", ".gitignore" or "Choose a license". An empty repo is what you want —
-if GitHub creates files, your first push is rejected as a non-fast-forward and
-you have to merge unrelated histories to get out of it.
+Two details matter if you set it up by hand. Gunicorn has to be pointed at
+`app:server`, the Flask object that Dash wraps, not at the Dash app itself. And
+it has to bind to the `$PORT` that Render assigns, or the deploy is killed for
+having no open port.
 
-**2. Turn this folder into a git repository.**
-
-```bash
-cd avocado-dashboard
-git init
-git add .
-git commit -m "Avocado sales dashboard"
-```
-
-A `.gitignore` is already included, so `.venv/` and `__pycache__/` stay out.
-
-**3. Connect it and push.**
-
-Copy the URL GitHub shows you, then:
-
-```bash
-git remote add origin https://github.com/YOUR-USERNAME/avocado-dashboard.git
-git branch -M main
-git push -u origin main
-```
-
-**On authentication.** GitHub stopped accepting account passwords over HTTPS in
-2021. When it prompts for a password, it wants a **personal access token**:
-GitHub → your avatar → Settings → Developer settings → Personal access tokens →
-Tokens (classic) → Generate new token, tick the `repo` scope, and paste the
-token as the password. On macOS the keychain will remember it after the first
-push.
-
-**4. Check the CSV actually uploaded.** `data/avocado-prices.csv` is 3.4 MB,
-well under GitHub's 100 MB limit, so it commits normally. Open the repo in your
-browser and confirm you can see it — if the data file is missing, Render will
-build fine and then crash on first request.
-
----
-
-## Part 2 — Deploy on Render
-
-**1. Sign up at render.com and choose "Continue with GitHub."** Signing in this
-way is what lets Render list your repositories. If you sign up with email you
-will have to connect GitHub separately afterwards.
-
-**2. New → Web Service**, then pick your repository. If it doesn't appear, click
-"Configure account" and grant Render access to it.
-
-**3. Fill in the settings:**
-
-| Field | Value |
-|---|---|
-| Name | anything; it becomes your URL |
-| Language / Runtime | Python 3 |
-| Branch | `main` |
-| Build command | `pip install -r requirements.txt` |
-| Start command | `gunicorn app:server --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` |
-| Instance type | **Free** |
-
-**4. Add one environment variable** under Advanced: `PYTHON_VERSION` = `3.12.7`.
-Without it Render picks its own default, which may not match what the pinned
-package versions expect.
-
-**5. Click Create Web Service** and watch the log. The build takes two or three
-minutes. When you see `Booting worker with pid`, open the `.onrender.com` URL at
-the top of the page.
-
-### Skipping the form
-
-The repo includes `render.yaml`, so you can instead choose **New → Blueprint**,
-point it at the repo, and click Apply. Render reads every setting above from
-that file.
-
----
-
-## Part 3 — The three things that actually go wrong
-
-**`gunicorn app:app` fails.** It has to be `app:server`. Dash wraps a Flask
-application, and gunicorn needs the Flask object, which `app.py` exposes as
-`server = app.server`. Pointing gunicorn at the Dash object gives you a
-`TypeError` about the object not being callable.
-
-**No open ports detected.** Render assigns a port through the `PORT` environment
-variable and kills the deploy if nothing is listening on it after about 90
-seconds. Gunicorn defaults to 8000, so without `--bind 0.0.0.0:$PORT` the deploy
-fails with a message that reads like a crash even though the app started fine.
-
-**The first visit takes 30 seconds.** Free instances sleep after 15 minutes of
-inactivity and cold-start on the next request. That's the plan, not your code.
-Upgrading to a paid instance removes it; nothing in the app can.
-
----
-
-## Part 4 — Updating the live site
-
-```bash
-git add .
-git commit -m "Describe what changed"
-git push
-```
-
-Render watches `main` and redeploys automatically. The Events tab shows progress,
-and the previous version keeps serving until the new one is healthy.
+Free instances sleep after 15 minutes without traffic, so the first visit after
+a quiet spell takes about 30 seconds to load.
 
 ---
 
@@ -191,8 +94,7 @@ avocado-dashboard/
 ├── data/avocado-prices.csv
 ├── requirements.txt
 ├── render.yaml
-├── Procfile
-└── action_plan.md
+└── Procfile
 ```
 
 Pages use Dash's module-level `@callback` decorator, so importing a page module
