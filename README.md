@@ -1,5 +1,7 @@
 # Avocado sales dashboard
 
+**Live: [avocado-dashboard-fsqu.onrender.com](https://avocado-dashboard-fsqu.onrender.com/)** (the free instance sleeps, so the first load can take about 30 seconds)
+
 An interactive Dash application over Hass Avocado Board weekly retail scan data:
 32,433 observations, 53 US regions, January 2015 to November 2020.
 
